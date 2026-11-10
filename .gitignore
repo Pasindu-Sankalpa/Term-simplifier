@@ -1,0 +1,7 @@
+node_modules/
+dist/
+storage/
+config.local.jsonc
+.env
+.DS_Store
+*.log

@@ -1,0 +1,97 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Terms Simplifier — the ONE place for every setting.
+//
+// Tip: keep secrets out of git by copying the keys you change into
+// `config.local.jsonc` (same shape, git-ignored). It is merged on top of this file.
+// `npm run dev` restarts the server automatically when this file changes.
+// ─────────────────────────────────────────────────────────────────────────────
+{
+  "app": {
+    "name": "Terms Simplifier",
+    "defaultTheme": "dark"           // "dark" | "light"
+  },
+
+  "server": {
+    "port": 3000,
+    "maxUploadMB": 20,                // PDF size limit
+    "uploadDir": "./storage/uploads", // where cloud-mode PDFs are kept (MongoDB stores only the path)
+    // Signs the sign-in cookie. Keep it the same across restarts so people stay signed in;
+    // changing it signs everyone out.
+    "sessionSecret": "change-me-to-a-long-random-string"
+  },
+
+  // Sign in with Google — needed for cloud saving. Google's own sign-in window handles the
+  // accounts already signed in to the browser, or email + password.
+  // The app's Google Client ID goes in .env (GOOGLE_CLIENT_ID); see .env.example and the README.
+  "google": {
+    "sessionDays": 7                  // how long a sign-in lasts (decimals OK: 0.5 = 12 hours). Survives server restarts.
+  },
+
+  // MongoDB is contacted ONLY after a user signs in with Google.
+  // If the connection fails, the app keeps working with browser (local) history.
+  "mongodb": {
+    "uri": "",                        // e.g. "mongodb://127.0.0.1:27017" or "mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net"
+    "dbName": "terms_simplifier",
+    "connectTimeoutMs": 5000,
+    "retrySeconds": 60                // signed in but the database can't be reached: try again this often (0 = only when clicked)
+  },
+
+  // LLMs used for analysis and chat. Every entry under "providers" is listed in
+  // Settings → AI model as "<entry name> · <model>", including entries you add later.
+  // API keys are NOT kept here: put them in .env as <ENTRY NAME>_API_KEY (e.g. OPENAI_API_KEY).
+  "model": {
+    "provider": "ollama",             // default entry, used until someone picks another one in Settings
+    "timeoutMs": 300000,
+    "providers": {
+      // Local model served by Ollama (https://ollama.com): `ollama pull llama3.1:8b`. No key needed.
+      "ollama": {
+        "baseUrl": "http://127.0.0.1:11434",
+        "model": "llama3.1:8b",
+        "temperature": 0.1,
+        "contextWindow": 16384
+      },
+      // Any OpenAI-compatible hosted API (OpenAI, OpenRouter, Groq, Together, LM Studio, vLLM…). Key: OPENAI_API_KEY
+      "openai": {
+        "baseUrl": "https://api.openai.com/v1",
+        "model": "gpt-4o-mini",
+        "temperature": 0.1,
+        "maxTokens": 4096
+      },
+      // Anthropic Claude API. Key: ANTHROPIC_API_KEY
+      "anthropic": {
+        "baseUrl": "https://api.anthropic.com/v1",
+        "model": "claude-sonnet-5-5",
+        "temperature": 0.1,
+        "maxTokens": 4096
+      }
+      // Add more entries with any unique name. Optional fields:
+      //   "type": "ollama" | "openai" | "anthropic"  which API it speaks (guessed from the name and baseUrl)
+      //   "apiKeyEnv": "OPENAI_API_KEY"               reuse another entry's key instead of <NAME>_API_KEY
+      // e.g. "openai-mini": { "type": "openai", "baseUrl": "https://api.openai.com/v1", "model": "gpt-4.1-mini", "apiKeyEnv": "OPENAI_API_KEY" }
+    }
+  },
+
+  "analysis": {
+    "skillFile": "./skill.md",        // rules the model follows when writing findings & references
+    "chunkChars": 7000,               // document text sent to the model per request
+    "maxChunks": 40,                  // safety cap for very long documents
+    "concurrency": 2,                 // parallel model requests while analysing
+    "maxFindingsPerChunk": 10,
+    "topFindings": 5
+  },
+
+  "chat": {
+    "passageChars": 1200,             // retrieval passage size
+    "topK": 6,                        // passages given to the model per question
+    "historyTurns": 6                 // previous messages included for context
+  },
+
+  "ui": {
+    // {domain} is replaced with the company website identified by the model.
+    "logoUrlTemplate": "https://www.google.com/s2/favicons?domain={domain}&sz=128",
+    "homePageSize": 12,
+    // Sidebar sort for guests and for accounts that haven't picked one yet.
+    // Signed-in users' own choice is saved in MongoDB; signing out goes back to this.
+    "defaultSort": "updated"          // "updated" (Last Updated) | "alphabetical" | "manual"
+  }
+}
