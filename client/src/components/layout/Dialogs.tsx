@@ -1,9 +1,9 @@
 // Sign-in (opens Google's own sign-in window), settings, and toasts.
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CircleAlert, CircleCheck, Cloud, Cpu, HardDrive, LoaderCircle, Moon, Sun } from 'lucide-react';
+import { CircleAlert, CircleCheck, Cloud, Cpu, HardDrive, LoaderCircle, Monitor, Moon, Sun } from 'lucide-react';
 import { selectedModel, useApp } from '@/store/app';
-import { cn } from '@/lib/utils';
+import { cn, gradeMeta, GRADES } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, Select } from '@/components/ui/primitives';
 
@@ -63,10 +63,15 @@ export function SettingsDialog() {
       <div className="space-y-5 text-sm">
         <section>
           <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Appearance</h3>
-          <div className="grid grid-cols-2 gap-2">
-            {(['dark', 'light'] as const).map((t) => (
-              <button key={t} onClick={() => setTheme(t)} className={cn('flex items-center justify-center gap-2 rounded-xl border p-3 capitalize transition', prefs.theme === t ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent')}>
-                {t === 'dark' ? <Moon className="size-4" /> : <Sun className="size-4" />}
+          <div className="grid grid-cols-3 gap-2">
+            {(['dark', 'light', 'system'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTheme(t)}
+                title={t === 'system' ? "Follow your computer's light or dark setting" : undefined}
+                className={cn('flex items-center justify-center gap-2 rounded-xl border p-3 capitalize transition', prefs.theme === t ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent')}
+              >
+                {t === 'dark' ? <Moon className="size-4" /> : t === 'light' ? <Sun className="size-4" /> : <Monitor className="size-4" />}
                 {t}
               </button>
             ))}
@@ -78,7 +83,7 @@ export function SettingsDialog() {
             {ok ? <Cloud className="mt-0.5 size-4 text-good" /> : <HardDrive className="mt-0.5 size-4 text-muted-foreground" />}
             <div className="flex-1">
               <p className="font-medium">{ok ? 'Cloud (MongoDB)' : user ? 'Cannot save changes. Database error.' : 'This browser only'}</p>
-              <p className="text-xs text-muted-foreground">{ok ? `Signed in as ${user?.email}` : user ? `Signed in as ${user.email}. ${cloud.error ?? 'Cloud unavailable.'}` : 'Sign in with Google to turn on cloud saving.'}</p>
+              <p className="text-xs text-muted-foreground">{ok ? (cloud.account ? `Signed in as ${cloud.account}` : 'Saved to the cloud database.') : user ? `Signed in as ${user.email}. ${cloud.error ?? 'Cloud unavailable.'}` : 'Sign in with Google to turn on cloud saving.'}</p>
             </div>
             {!user ? (
               <Button size="sm" variant="outline" onClick={() => { setSettingsOpen(false); setSignInOpen(true); }}>Sign in</Button>
@@ -99,6 +104,61 @@ export function SettingsDialog() {
               </Select>
             </div>
           </div>
+        </section>
+      </div>
+    </Dialog>
+  );
+}
+
+const FINDING_KINDS = [
+  { label: 'Positive', cls: 'border-good/40 bg-good/10 text-good', text: 'Protects you or goes beyond the legal minimum, such as "we do not sell your data" or deleting your data on request. Adds to the score.' },
+  { label: 'Neutral', cls: 'border-yellow-500/50 bg-yellow-400/15 text-yellow-700 dark:text-yellow-300', text: 'Standard or informational practice that is still worth knowing about. Does not change the score.' },
+  { label: 'Negative', cls: 'border-bad/40 bg-bad/10 text-bad', text: 'Reduces your rights or privacy, or is one-sided in the company’s favor. Subtracts from the score.' },
+] as const;
+
+const GRADE_TEXT: Record<(typeof GRADES)[number], string> = {
+  A: 'The terms of service treat you fairly, respect your rights, and will not abuse your data.',
+  B: 'The terms of service are fair towards the user but they could be improved.',
+  C: 'The terms of service are okay but some issues need your consideration.',
+  D: 'The terms of service are very uneven, or there are some important issues that need your attention.',
+  E: 'The terms of service raise very serious concerns.',
+  F: 'The terms of service are highly unfavorable and work against you in many serious ways.',
+};
+
+/** Profile menu → Info: how findings are scored and what each grade means. */
+export function InfoDialog() {
+  const { infoOpen, setInfoOpen } = useApp();
+  return (
+    <Dialog open={infoOpen} onOpenChange={setInfoOpen} title="How it works" className="max-w-2xl">
+      {/* Scrolls inside the card's padding, so the scrollbar never covers the rounded corners. */}
+      <div className="scrollbar-thin -mr-3 max-h-[calc(85vh-6rem)] space-y-6 overflow-y-auto pr-3 text-sm">
+        <section>
+          <h3 className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Findings score</h3>
+          <ul className="space-y-2.5">
+            {FINDING_KINDS.map((k) => (
+              <li key={k.label} className="flex items-start gap-3">
+                <span className={cn('inline-flex w-[5.5rem] shrink-0 justify-center rounded-full border px-2 py-0.5 text-xs font-semibold', k.cls)}>{k.label}</span>
+                <span className="leading-relaxed text-foreground/85">{k.text}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            Each finding counts by its severity: high = 3, medium = 2, low = 1, info = 0. The score is (positive − negative) ÷ all of those weights, from −1 to +1.
+          </p>
+        </section>
+        <section>
+          <h3 className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Overall rating</h3>
+          <ul className="space-y-2.5">
+            {GRADES.map((g) => (
+              <li key={g} className="flex items-start gap-3">
+                <span className={cn('inline-flex w-[5.5rem] shrink-0 justify-center rounded-md px-2 py-1 text-sm font-semibold shadow-sm', gradeMeta[g].cls)}>Grade {g}</span>
+                <span className="pt-1 leading-relaxed text-foreground/85">{GRADE_TEXT[g]}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            The grade comes from the findings score: A ≥ 0.45, B ≥ 0.10, C ≥ −0.25, D ≥ −0.50, E ≥ −0.75, F below that. Four or more high-severity negative findings cap the grade at D.
+          </p>
         </section>
       </div>
     </Dialog>

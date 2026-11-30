@@ -56,7 +56,7 @@ To keep secrets out of git, create **`config.local.jsonc`** (git-ignored) contai
 
 | Section | Key | Meaning |
 |---|---|---|
-| `app` | `name`, `defaultTheme` | App name; `"dark"` or `"light"` |
+| `app` | `name`, `defaultTheme` | App name; theme until someone picks one: `"dark"`, `"light"` or `"system"` (follows the computer's light/dark setting). Settings → Appearance offers the same three |
 | `server` | `port` | Port for API + UI (default `3000`; the `PORT` env var overrides it) |
 | | `maxUploadMB` | Maximum PDF size |
 | | `uploadDir` | Where cloud-mode PDFs are stored on disk (MongoDB keeps only the path) |
@@ -267,7 +267,7 @@ Project/
 
 | Area | Details |
 |---|---|
-| **Sidebar** | Collapsible to icons. Search by title, company or document. Home and New Analyze. **Recents** with rename and delete (hover `…` or right-click). Sort by **Last Updated** (default), **Alphabetical** or **Manual** (drag and drop); the choice and the manual order persist. Footer: profile, settings, theme toggle, sign in/out. |
+| **Sidebar** | Collapsible to icons. Search by title, company or document. Home and New Analyze. **Recents** with rename and delete (hover `…` or right-click). Sort by **Last Updated** (default), **Alphabetical** or **Manual** (drag and drop); the choice and the manual order persist. Footer: profile menu (**Info**: how findings are scored and what each grade means; **Settings**; sign in/out), cloud status, theme toggle, sign in/out. |
 | **Homepage** | Hero, awareness statements, company search, filters (document type, grade A–F), responsive card grid with infinite scroll, skeletons and empty states. Clicking a card opens its conversation. |
 | **New Analyze** | Drag and drop or Browse; checks file type, size, empty files and the PDF header. Remove or replace the file. Circular ↑ button (disabled until a valid file is chosen). Five-stage progress with upload and per-chunk progress bars. Navigating away doesn't cancel the analysis. |
 | **Results card** | Logo, company, document type, page count, grade badge, summary, top 5 findings (severity pill, icon, category, and a page chip that opens the PDF at the passage), counts by tone, **View More**. |

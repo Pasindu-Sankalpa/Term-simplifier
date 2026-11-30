@@ -1,5 +1,6 @@
 // Google sign-in / session / cloud connection status.
 import { Router } from 'express';
+import { mongoAccount } from '../config';
 import { ensureMongo } from '../db/mongo';
 import { clearSession, googleSignIn, sessionExpiresAt, syncUser, toPublicUser } from '../auth/session';
 import type { Request } from 'express';
@@ -21,7 +22,7 @@ async function sessionInfo(req: Request, force = false): Promise<SessionInfo> {
       return { ...base, cloud: { connected: false, error: (err as Error).message } };
     }
   }
-  return { ...base, cloud };
+  return { ...base, cloud: cloud.connected ? { ...cloud, account: mongoAccount() } : cloud };
 }
 
 authRouter.post('/google', (req, res) => void googleSignIn(req, res));

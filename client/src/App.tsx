@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { panelWidths, useApp } from '@/store/app';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { ResizeHandle } from '@/components/layout/ResizeHandle';
-import { SettingsDialog, SignInDialog, Toasts } from '@/components/layout/Dialogs';
+import { InfoDialog, SettingsDialog, SignInDialog, Toasts } from '@/components/layout/Dialogs';
 import { PdfPanel } from '@/components/pdf/PdfPanel';
 import HomePage from '@/pages/Home';
 import NewAnalyzePage from '@/pages/NewAnalyze';
@@ -144,6 +144,7 @@ export default function App() {
       <AnimatePresence>{pdfOpen && inConversation && <PdfPanel width={documentPx} resizing={drag?.panel === 'document'} />}</AnimatePresence>
       <SignInDialog />
       <SettingsDialog />
+      <InfoDialog />
       <Toasts />
     </div>
   );

@@ -214,7 +214,7 @@ cloudRouter.put('/preferences', async (req, res) => {
   const body = req.body as Partial<Preferences>;
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (body.conversationSortMode && ['manual', 'alphabetical', 'updated'].includes(body.conversationSortMode)) set.conversationSortMode = body.conversationSortMode;
-  if (body.theme === 'dark' || body.theme === 'light') set.theme = body.theme;
+  if (body.theme === 'dark' || body.theme === 'light' || body.theme === 'system') set.theme = body.theme;
   const unset: Record<string, 1> = {};
   if (body.model === null) unset.model = 1;
   else if (typeof body.model === 'string' && config.model.providers[body.model]) set.model = body.model;

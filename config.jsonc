@@ -8,7 +8,7 @@
 {
   "app": {
     "name": "Terms Simplifier",
-    "defaultTheme": "light"           // "dark" | "light"
+    "defaultTheme": "light"           // "dark" | "light" | "system" (follows the computer's setting) — until someone picks one
   },
 
   "server": {

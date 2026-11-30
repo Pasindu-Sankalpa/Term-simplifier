@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowUpDown, Ellipsis, GripVertical, House, LogIn, LogOut, Moon, PanelLeft, PanelLeftClose, Pencil, Search, Settings, SquarePen, Sun, Trash2 } from 'lucide-react';
+import { ArrowUpDown, Ellipsis, GripVertical, House, Info, LogIn, LogOut, Moon, PanelLeft, PanelLeftClose, Pencil, Search, Settings, SquarePen, Sun, Trash2 } from 'lucide-react';
 import type { ConversationSummary, SortMode } from '@shared/types';
 import { useApp, sortConversations } from '@/store/app';
 import { cn } from '@/lib/utils';
@@ -54,7 +54,8 @@ export function Sidebar({ width, resizing }: { width: number; resizing: boolean 
     app.setManualOrder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
   };
 
-  const toggleTheme = () => app.setTheme(prefs.theme === 'dark' ? 'light' : 'dark');
+  // Flips what's on screen (from "system" too) to the opposite, explicit theme.
+  const toggleTheme = () => app.setTheme(app.resolvedTheme === 'dark' ? 'light' : 'dark');
 
   return (
     <motion.aside
@@ -156,7 +157,8 @@ export function Sidebar({ width, resizing }: { width: number; resizing: boolean 
       <div className={cn('border-t p-2', collapsed && 'flex flex-col items-center gap-1')}>
         {collapsed ? (
           <>
-            <Button variant="ghost" size="icon" onClick={toggleTheme} title="Toggle theme" className="text-muted-foreground">{prefs.theme === 'dark' ? <Sun /> : <Moon />}</Button>
+            <Button variant="ghost" size="icon" onClick={() => app.setInfoOpen(true)} title="Info" aria-label="Info" className="text-muted-foreground"><Info /></Button>
+            <Button variant="ghost" size="icon" onClick={toggleTheme} title="Toggle theme" className="text-muted-foreground">{app.resolvedTheme === 'dark' ? <Sun /> : <Moon />}</Button>
             <CloudStatus compact side="right" />
             <Button variant="ghost" size="icon" onClick={() => app.setSettingsOpen(true)} title="Settings" className="text-muted-foreground"><Settings /></Button>
             <Avatar onClick={() => (user ? app.setSettingsOpen(true) : app.setSignInOpen(true))} />
@@ -169,9 +171,7 @@ export function Sidebar({ width, resizing }: { width: number; resizing: boolean 
                   <Avatar />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{user?.name ?? 'Guest'}</div>
-                    {(!user || app.cloud.connected) && (
-                      <div className="truncate text-[11px] text-muted-foreground">{user ? 'Cloud saving on' : 'Not signed in'}</div>
-                    )}
+                    {!user && <div className="truncate text-[11px] text-muted-foreground">Not signed in</div>}
                   </div>
                 </button>
               </DropdownMenuTrigger>
@@ -179,19 +179,21 @@ export function Sidebar({ width, resizing }: { width: number; resizing: boolean 
                 {user ? (
                   <>
                     <DropdownMenuLabel>{user.email}</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => app.setInfoOpen(true)}><Info />Info</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => app.setSettingsOpen(true)}><Settings />Settings</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => void app.signOut()}><LogOut />Sign out</DropdownMenuItem>
                   </>
                 ) : (
                   <>
-                    <DropdownMenuItem onSelect={() => app.signIn()}><LogIn />Sign in with Google</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => app.setInfoOpen(true)}><Info />Info</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => app.setSettingsOpen(true)}><Settings />Settings</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => app.signIn()}><LogIn />Sign in with Google</DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
             <CloudStatus side="top" />
-            <Button variant="ghost" size="icon-sm" onClick={toggleTheme} title="Toggle theme" className="text-muted-foreground">{prefs.theme === 'dark' ? <Sun /> : <Moon />}</Button>
+            <Button variant="ghost" size="icon-sm" onClick={toggleTheme} title="Toggle theme" className="text-muted-foreground">{app.resolvedTheme === 'dark' ? <Sun /> : <Moon />}</Button>
             {user ? (
               <Button variant="ghost" size="icon-sm" onClick={() => void app.signOut()} title="Sign out" className="text-muted-foreground"><LogOut /></Button>
             ) : (

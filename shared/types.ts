@@ -5,7 +5,8 @@ export type Severity = 'info' | 'low' | 'medium' | 'high';
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export type DocumentType = 'terms_of_service' | 'privacy_policy' | 'other';
 export type SortMode = 'manual' | 'alphabetical' | 'updated';
-export type Theme = 'dark' | 'light';
+/** "system" follows the operating system's light/dark setting. */
+export type Theme = 'dark' | 'light' | 'system';
 
 export const CATEGORIES = [
   'Data Collection',
@@ -130,7 +131,8 @@ export interface ModelOption {
 
 export interface PublicUser { id: string; name: string; email: string; profileImage: string }
 
-export interface CloudStatus { connected: boolean; error: string | null }
+/** account: the MongoDB username history is saved under (sent only while connected). */
+export interface CloudStatus { connected: boolean; error: string | null; account?: string | null }
 
 /** `user.id` is the Google account id. `expiresAt` is when the sign-in session ends (null when signed out). */
 export interface SessionInfo { user: PublicUser | null; cloud: CloudStatus; expiresAt: string | null }

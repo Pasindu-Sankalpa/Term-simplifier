@@ -60,7 +60,6 @@ export function CloudStatus({ compact, side = 'top' }: { compact?: boolean; side
       )}
     >
       {working ? <LoaderCircle className="size-[18px] animate-spin" /> : <CloudIcon ok={ok} className="size-[20px]" />}
-      {(ok || dbError) && !working && <span className={cn('absolute right-1 top-1 size-1.5 rounded-full shadow-[0_0_6px]', ok ? 'bg-good shadow-good' : 'bg-warn shadow-warn')} />}
     </button>
   );
 
@@ -77,7 +76,7 @@ export function CloudStatus({ compact, side = 'top' }: { compact?: boolean; side
           collisionPadding={12}
           className="z-50 w-[300px] rounded-xl border bg-card p-4 text-sm shadow-xl outline-none"
         >
-          {ok ? <ConnectedPanel email={user.email} syncMessage={cloud.syncMessage} /> : <DatabaseErrorPanel open={open} onRetry={() => void retryCloud()} />}
+          {ok ? <ConnectedPanel account={cloud.account ?? null} syncMessage={cloud.syncMessage} /> : <DatabaseErrorPanel open={open} onRetry={() => void retryCloud()} />}
           <Popover.Arrow className="fill-border" width={12} height={6} />
         </Popover.Content>
       </Popover.Portal>
@@ -85,13 +84,14 @@ export function CloudStatus({ compact, side = 'top' }: { compact?: boolean; side
   );
 }
 
-function ConnectedPanel({ email, syncMessage }: { email: string; syncMessage: string | null }) {
+/** account: the MongoDB username (from .env), which can differ from the Google sign-in email. */
+function ConnectedPanel({ account, syncMessage }: { account: string | null; syncMessage: string | null }) {
   return (
     <div className="flex gap-3">
       <CloudIcon ok className="mt-0.5 size-5 shrink-0 text-good" />
       <div className="min-w-0">
         <p className="font-semibold">Cloud saving on</p>
-        <p className="mt-1 text-xs text-muted-foreground">Your history is saved to your account{email ? ` (${email})` : ''}.</p>
+        <p className="mt-1 text-xs text-muted-foreground">{account ? `Your history is saved to the MongoDB account (${account}).` : 'Your history is saved to the cloud database.'}</p>
         {syncMessage && <p className="mt-2 text-xs text-muted-foreground">{syncMessage}</p>}
       </div>
     </div>

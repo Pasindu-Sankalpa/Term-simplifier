@@ -112,6 +112,7 @@ function load(): AppConfig {
   }
   cfg.google = { sessionDays: Number(g.sessionDays) > 0 ? Number(g.sessionDays) : 7 };
   if (!['manual', 'alphabetical', 'updated'].includes(cfg.ui.defaultSort)) cfg.ui.defaultSort = 'updated';
+  if (!['dark', 'light', 'system'].includes(cfg.app.defaultTheme)) cfg.app.defaultTheme = 'dark';
   const pct = (v: unknown, fallback: number, min: number, max: number) => (Number(v) >= min && Number(v) <= max ? Number(v) : fallback);
   cfg.ui.sidebarWidth = pct(cfg.ui.sidebarWidth, 17.5, 5, 50);
   cfg.ui.documentPanelWidth = pct(cfg.ui.documentPanelWidth, 41.25, 15, 80);
@@ -219,6 +220,23 @@ export function missingSetting(m: ResolvedModel): { what: string; where: string 
 /** Every model entry in config.jsonc, for the Settings dropdown. All of them can be picked. */
 export function modelOptions(): ModelOption[] {
   return Object.keys(config.model.providers).map((id) => ({ id, model: config.model.providers[id].model }));
+}
+
+/**
+ * The MongoDB username shown in the cloud popup: MONGODB_USERNAME from .env, else the user inside
+ * MONGODB_URI (mongodb[+srv]://user:pass@host). Never the password.
+ */
+export function mongoAccount(): string | null {
+  refreshEnv();
+  const name = (process.env.MONGODB_USERNAME ?? '').trim();
+  if (name) return name;
+  const m = (process.env.MONGODB_URI ?? '').trim().match(/^mongodb(?:\+srv)?:\/\/([^:@/]+)(?::[^@/]*)?@/i);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
 }
 
 /** MongoDB connection string, from .env (MONGODB_USERNAME / MONGODB_PASSWORD there are for reference only). */

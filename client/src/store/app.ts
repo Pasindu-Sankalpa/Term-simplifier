@@ -69,6 +69,10 @@ interface AppState {
   setSortMode(mode: SortMode): void;
   setManualOrder(ids: string[]): void;
   setTheme(theme: Theme): void;
+  /** The theme actually shown: "system" resolved to dark or light. */
+  resolvedTheme: 'dark' | 'light';
+  infoOpen: boolean;
+  setInfoOpen(open: boolean): void;
   /** Picks the AI model (an entry name from config.jsonc → model.providers) for new analyses and chat. */
   setModel(id: string): void;
   /** Re-reads the server's public config, e.g. to pick up models added to config.jsonc. */
@@ -84,8 +88,20 @@ interface AppState {
   toast(message: string, tone?: Toast['tone']): void;
 }
 
-function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
+const darkScheme = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null);
+
+/** "system" → the operating system's current light/dark setting. */
+export const resolveTheme = (theme: Theme): 'dark' | 'light' => (theme === 'system' ? (darkScheme()?.matches ? 'dark' : 'light') : theme);
+
+/** Shows a theme; returns what's actually shown. */
+function applyTheme(theme: Theme): 'dark' | 'light' {
+  const resolved = resolveTheme(theme);
+  document.documentElement.classList.toggle('dark', resolved === 'dark');
+  return resolved;
+}
+
+/** A theme someone picked is remembered in this browser (index.html applies it before the app loads). */
+function rememberTheme(theme: Theme) {
   try {
     localStorage.setItem('ts-theme', theme);
   } catch {
@@ -93,11 +109,13 @@ function applyTheme(theme: Theme) {
   }
 }
 
-const initialTheme = (): Theme => {
+/** The theme picked in this browser, or null to use config.app.defaultTheme. */
+const storedTheme = (): Theme | null => {
   try {
-    return localStorage.getItem('ts-theme') === 'light' ? 'light' : 'dark';
+    const t = localStorage.getItem('ts-theme');
+    return t === 'dark' || t === 'light' || t === 'system' ? t : null;
   } catch {
-    return 'dark';
+    return null;
   }
 };
 
@@ -152,8 +170,8 @@ export const useApp = create<AppState>((set, get) => {
     const prefs = await next.getPreferences().catch(() => preferenceDefaults());
     if (seq !== sessionSeq) return;
     const theme = cloud && prefs.theme ? prefs.theme : get().prefs.theme;
-    applyTheme(theme);
-    set({ prefs: { ...prefs, theme } });
+    if (cloud && prefs.theme) rememberTheme(theme);
+    set({ prefs: { ...prefs, theme }, resolvedTheme: applyTheme(theme) });
   }
 
   function scheduleExpiry(expiresAt: string | null) {
@@ -273,7 +291,9 @@ export const useApp = create<AppState>((set, get) => {
     viewEpoch: 0,
     conversations: [],
     conversationsLoading: true,
-    prefs: { ...preferenceDefaults(), theme: initialTheme() },
+    prefs: { ...preferenceDefaults(), theme: storedTheme() ?? 'dark' },
+    resolvedTheme: resolveTheme(storedTheme() ?? 'dark'),
+    infoOpen: false,
     sidebarCollapsed: false,
     signInOpen: false,
     settingsOpen: false,
@@ -283,13 +303,19 @@ export const useApp = create<AppState>((set, get) => {
     async init() {
       if (initStarted) return; // StrictMode runs effects twice in dev
       initStarted = true;
-      applyTheme(get().prefs.theme);
+      set({ resolvedTheme: applyTheme(get().prefs.theme) });
+      // "System" follows the operating system as it changes (e.g. automatic dark mode at night).
+      darkScheme()?.addEventListener('change', () => {
+        if (get().prefs.theme === 'system') set({ resolvedTheme: applyTheme('system') });
+      });
       API.setUnauthorizedHandler(() => void get().sessionExpired());
       onAuthMessage((m) => void handleAuthMessage(m));
 
       const config = await API.getConfig().catch(() => null);
       if (config) setPreferenceDefaults({ conversationSortMode: config.ui.defaultSort, theme: config.defaultTheme });
-      set((s) => ({ config, prefs: { ...preferenceDefaults(), theme: s.prefs.theme } }));
+      // No theme picked in this browser yet: use the configured default (dark, light or system).
+      const theme = storedTheme() ?? config?.defaultTheme ?? get().prefs.theme;
+      set({ config, prefs: { ...preferenceDefaults(), theme }, resolvedTheme: applyTheme(theme) });
       if (config?.googleClientId) loadGoogle(config.googleClientId).catch(() => {}); // ready before anyone clicks
 
       const session = await API.getSession().catch(() => SIGNED_OUT);
@@ -427,8 +453,8 @@ export const useApp = create<AppState>((set, get) => {
     },
 
     setTheme(theme) {
-      applyTheme(theme);
-      set((s) => ({ prefs: { ...s.prefs, theme } }));
+      rememberTheme(theme);
+      set((s) => ({ prefs: { ...s.prefs, theme }, resolvedTheme: applyTheme(theme) }));
       void get().store.savePreferences({ theme }).catch(() => {});
     },
 
@@ -454,6 +480,7 @@ export const useApp = create<AppState>((set, get) => {
     toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
     setSignInOpen: (signInOpen) => set({ signInOpen }),
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+    setInfoOpen: (infoOpen) => set({ infoOpen }),
     openPdf: (conversationId) => set((s) => ({ pdf: { ...s.pdf, open: true, conversationId } })),
     openReference: (t) => set({ pdf: { open: true, conversationId: t.conversationId, target: { ...t, nonce: uid() } } }),
     closePdf: () => set((s) => ({ pdf: { ...s.pdf, open: false, target: null } })),
