@@ -94,9 +94,7 @@ export function SettingsDialog() {
             <div className="min-w-0 flex-1">
               <Select value={model ?? ''} onChange={(e) => setModel(e.target.value)} className="w-full truncate" aria-label="AI model">
                 {(config?.models ?? []).map((m) => (
-                  <option key={m.id} value={m.id} disabled={Boolean(m.missingKey) && m.id !== model}>
-                    {`${m.id} · ${m.model}${m.missingKey ? ` (add ${m.missingKey} to .env)` : ''}`}
-                  </option>
+                  <option key={m.id} value={m.id}>{`${m.id} · ${m.model}`}</option>
                 ))}
               </Select>
             </div>

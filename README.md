@@ -6,7 +6,7 @@ An AI-powered web app that reads **Terms of Service** and **Privacy Policy** PDF
 - **Dashboard inspired by ToS;DR:** a card for each company with its grade badge and five color-coded findings.
 - **Traceable references:** clicking a finding or a `p. 4` citation opens the PDF viewer on the right, jumps to that page, and highlights the passage.
 - **Local-first storage with optional cloud sync:** without signing in, history stays in the browser (IndexedDB). Signing in with Google (Google's own sign-in window, like most sites) turns on MongoDB cloud saving, uploads your existing browser history, and keeps every account's history separate.
-- **Any LLM:** a local **Ollama** model, any **OpenAI-compatible** hosted API, or **Anthropic Claude**. Every model listed in `config.jsonc` appears in **Settings → AI model**, where you switch between them.
+- **Any LLM:** a local **Ollama** model, any **OpenAI-compatible** hosted API, **Anthropic Claude**, or **Google Vertex AI** (Gemini). Every model listed in `config.jsonc` appears in **Settings → AI model**, where you switch between them.
 - **Rules in Markdown:** `skill.md` sets how the model writes findings, picks severities and cites sources. You can edit it without touching code.
 
 ---
@@ -42,14 +42,13 @@ npm start
 
 ## Configuration: `config.jsonc`
 
-**All settings are in [`config.jsonc`](config.jsonc)** (JSON with comments). It ships with blank or example values, so the app runs in local-only mode out of the box. The exceptions are Google's client ID and the model API keys, which go in `.env` (see [`.env`](#env-google-client-id-and-api-keys)).
+**All settings are in [`config.jsonc`](config.jsonc)** (JSON with comments). It ships with blank or example values, so the app runs in local-only mode out of the box. The exceptions are Google's client ID, the MongoDB connection string and the model API keys, which go in `.env` (see [`.env`](#env-google-client-id-and-api-keys)).
 
 To keep secrets out of git, create **`config.local.jsonc`** (git-ignored) containing only the keys you want to override. It is deep-merged over `config.jsonc`:
 
 ```jsonc
 // config.local.jsonc
 {
-  "mongodb": { "uri": "mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net" },
   "server":  { "sessionSecret": "a-long-random-string" },
   "model":   { "provider": "openai" }
 }
@@ -63,10 +62,10 @@ To keep secrets out of git, create **`config.local.jsonc`** (git-ignored) contai
 | | `uploadDir` | Where cloud-mode PDFs are stored on disk (MongoDB keeps only the path) |
 | | `sessionSecret` | Signs the sign-in cookie. Keep it stable so people stay signed in across restarts; changing it signs everyone out. **Change it before deploying.** |
 | `google` | `sessionDays` | How long a sign-in lasts (default `7`; decimals allowed, e.g. `0.5` = 12 hours). The client ID is in `.env`, not here. |
-| `mongodb` | `uri`, `dbName`, `connectTimeoutMs` | MongoDB connection, attempted **only after Google sign-in** |
+| `mongodb` | `dbName`, `connectTimeoutMs` | MongoDB database and timeout; the connection string is `MONGODB_URI` in `.env`. Connects **only after Google sign-in** |
 | | `retrySeconds` | While signed in without a database connection, try again this often (default `60`; `0` = only when you click **Try now**) |
 | `model` | `provider` | Default model: the name of an entry in `providers`, used until someone picks another in Settings |
-| | `providers.<name>` | One entry per model: `baseUrl`, `model`, `temperature`, `maxTokens` / `contextWindow`; optional `type` (`"ollama"`, `"openai"`, `"anthropic"`) and `apiKeyEnv`. Every entry shows up in **Settings → AI model**. No API keys here |
+| | `providers.<name>` | One entry per model: `baseUrl`, `model`, `temperature`, `maxTokens` / `contextWindow`; optional `type` (`"ollama"`, `"openai"`, `"anthropic"`, `"vertex"`) and `apiKeyEnv`. Vertex AI entries take `projectId` and `location` instead of `baseUrl`. Every entry shows up in **Settings → AI model**. No API keys here |
 | | `timeoutMs` | Per-request timeout for the model |
 | `analysis` | `skillFile` | Rules file loaded into every prompt (default `./skill.md`) |
 | | `chunkChars`, `maxChunks`, `concurrency` | How long documents are split and processed |
@@ -74,21 +73,24 @@ To keep secrets out of git, create **`config.local.jsonc`** (git-ignored) contai
 | `chat` | `passageChars`, `topK`, `historyTurns` | Retrieval settings for document Q&A |
 | `ui` | `logoUrlTemplate`, `homePageSize` | Company logo URL (`{domain}` is replaced); cards loaded per page |
 | | `defaultSort` | Sidebar sort for guests and new accounts: `"updated"` (Last Updated), `"alphabetical"` or `"manual"` |
+| | `sidebarWidth`, `documentPanelWidth` | Default panel widths as a percentage of the window (`17.5` and `41.25`; the middle area gets the rest, the same 41.25% while the document is open). Dragging a divider saves each person's own widths with their preferences |
 
 ---
 
 ### `.env`: Google client ID and API keys
 
-Values that identify your accounts live in **`.env`** in the project root (git-ignored; start from [`.env.example`](.env.example)). `npm run dev` restarts the server when it changes.
+Values that identify your accounts live in **`.env`** in the project root (git-ignored; start from [`.env.example`](.env.example)). The server re-reads it whenever it changes, so you don't need to restart: for example, add `MONGODB_URI` and click **Try now** on the cloud button. Variables set in the real environment take priority over the file, and `ENV_FILE=path/to/file` makes the server read a different file.
 
 | Variable | Meaning |
 |---|---|
 | `GOOGLE_CLIENT_ID` | Google's id for this app, needed for Google sign-in (see [Google sign-in](#1-google-sign-in)) |
+| `MONGODB_URI` | MongoDB connection string for cloud saving (see [MongoDB](#2-mongodb)). `MONGODB_USERNAME` and `MONGODB_PASSWORD` sit next to it for reference only; the app reads just the URI, so put them inside it |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Optional, for Vertex AI: path to a Google Cloud service account key file. Not needed if you ran `gcloud auth application-default login` |
 | `<ENTRY NAME>_API_KEY` | API key for each hosted model entry in `config.jsonc` → `model.providers`: `OPENAI_API_KEY` for `openai`, `ANTHROPIC_API_KEY` for `anthropic`, `MY_GROQ_API_KEY` for an entry named `my-groq`. An entry's `apiKeyEnv` picks a different variable. Ollama and OpenAI-compatible servers on your own machine need no key |
 
 ## Model setup
 
-**Settings → AI model** lists every entry in `config.jsonc` → `model.providers` as *entry name · model* (for example `ollama · llama3.1:8b`). Pick one to use it for new analyses and chat answers. The choice is saved with your preferences (in MongoDB while signed in) and goes back to `model.provider` after signing out. An entry whose API key is missing is shown greyed out with the `.env` variable it needs.
+**Settings → AI model** lists every entry in `config.jsonc` → `model.providers` as *entry name · model* (for example `ollama · llama3.1:8b`). Pick one to use it for new analyses and chat answers. The choice is saved with your preferences (in MongoDB while signed in) and goes back to `model.provider` after signing out. Every entry can be picked. If the chosen one isn't ready (no API key, no project ID, or its server isn't running), the analysis or chat shows an error saying what to fix.
 
 To add a model, add an entry to `model.providers` with any unique name. It appears in the list the next time Settings is opened. Add `"type"` when the name doesn't say which API it speaks, and `"apiKeyEnv"` to reuse a key, for example a second OpenAI model:
 
@@ -119,6 +121,17 @@ Put the key in `.env` as `OPENAI_API_KEY=sk-...`, then pick `openai · gpt-4o-mi
 ### Anthropic Claude
 
 Put the key in `.env` as `ANTHROPIC_API_KEY=...`, then pick `anthropic · claude-sonnet-5-5` in Settings.
+
+### Google Vertex AI (Gemini)
+
+The `vertex_ai` entry calls Gemini models on Vertex AI. It has no API key; it signs in with your Google Cloud credentials.
+
+1. In a Google Cloud project, enable the **Vertex AI API**.
+2. Give the app credentials, either:
+   - run `gcloud auth application-default login` once on this machine, or
+   - create a service account with the **Vertex AI User** role, download its JSON key and set `GOOGLE_APPLICATION_CREDENTIALS=C:\path\to\key.json` in `.env`.
+3. In `config.jsonc` → `model.providers.vertex_ai`, set `projectId` to your project ID. `location` is `global` by default (or a region such as `us-central1`), and `model` is any Gemini model available there (default `gemini-2.5-flash`).
+4. Pick `vertex_ai · gemini-2.5-flash` in Settings.
 
 ---
 
@@ -157,16 +170,16 @@ Google only opens its sign-in window for an app it knows, so the app needs a **C
    ```bash
    GOOGLE_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
    ```
-   `npm run dev` restarts the server when `.env` changes. Reload the page once afterwards so it picks up the new ID.
+   The server picks up the change by itself. Reload the page once afterwards so it uses the new ID.
 
 How it works: the page loads Google Identity Services (`accounts.google.com/gsi/client`). Clicking **Continue with Google** asks it to open Google's sign-in window, which handles the account chooser, passwords and 2-step verification. Google then gives the page a short-lived access token for this app. The page sends it to `POST /api/auth/google`; the server asks Google whether the token was issued to **this** client ID (tokens issued to other sites are rejected), reads the account's unique ID (`sub`), name, email and picture, and sets the session cookie.
 
 ### 2. MongoDB
 
-Use either option:
+The connection string goes in `.env` as `MONGODB_URI`. Use either option:
 
-- **Local:** install MongoDB Community Server and set `"uri": "mongodb://127.0.0.1:27017"`.
-- **Atlas:** create a free cluster, add a database user, allow your IP, and paste the `mongodb+srv://…` URI.
+- **Local:** install MongoDB Community Server and set `MONGODB_URI=mongodb://127.0.0.1:27017`.
+- **Atlas:** create a free cluster, add a database user, allow your IP, and paste the `mongodb+srv://…` URI with that user's name and password in it. You can keep them in `MONGODB_USERNAME` and `MONGODB_PASSWORD` for reference; only `MONGODB_URI` is read.
 
 Collections and indexes are created automatically on first use.
 
@@ -211,7 +224,7 @@ The grade is computed in code ([`server/services/analyzer.ts`](server/services/a
 ```
 Project/
 ├── config.jsonc              ← every setting (models, sign-in length, MongoDB, limits)
-├── .env.example              ← copy to .env: GOOGLE_CLIENT_ID and model API keys
+├── .env.example              ← copy to .env: GOOGLE_CLIENT_ID, MONGODB_URI and model API keys
 ├── skill.md                  ← rules the model follows for findings, severity, citations
 ├── package.json              ← one package for client + server; `npm run dev`
 ├── vite.config.ts · tailwind.config.ts · tsconfig.json
@@ -246,7 +259,7 @@ Project/
             └── ui/           ← shadcn-style Button, Dialog, Dropdown, Input, Skeleton
 ```
 
-**Stack:** React 18, TypeScript, Vite, Tailwind CSS, shadcn-style components (Radix), Lucide icons, Framer Motion, react-pdf (PDF.js), dnd-kit, Zustand · Node.js, Express, Mongoose, pdfjs-dist, google-auth-library.
+**Stack:** React 18, TypeScript, Vite, Tailwind CSS, shadcn-style components (Radix), Lucide icons, Framer Motion, react-pdf (PDF.js), jsPDF (report downloads), dnd-kit, Zustand · Node.js, Express, Mongoose, pdfjs-dist, google-auth-library.
 
 ---
 
@@ -257,10 +270,10 @@ Project/
 | **Sidebar** | Collapsible to icons. Search by title, company or document. Home and New Analyze. **Recents** with rename and delete (hover `…` or right-click). Sort by **Last Updated** (default), **Alphabetical** or **Manual** (drag and drop); the choice and the manual order persist. Footer: profile, settings, theme toggle, sign in/out. |
 | **Homepage** | Hero, awareness statements, company search, filters (document type, grade A–F), responsive card grid with infinite scroll, skeletons and empty states. Clicking a card opens its conversation. |
 | **New Analyze** | Drag and drop or Browse; checks file type, size, empty files and the PDF header. Remove or replace the file. Circular ↑ button (disabled until a valid file is chosen). Five-stage progress with upload and per-chunk progress bars. Navigating away doesn't cancel the analysis. |
-| **Results card** | Logo, company, document type, page count, grade badge, summary, top 5 findings (severity pill, icon, category, page chip), counts by tone, **View More**. |
-| **Detailed analysis** | All findings grouped by category, with title, explanation, original text, classification, severity, page and section reference, and **View in Document**. Filter by classification, category and severity; the PDF panel stays open alongside. |
-| **PDF viewer** | Pages render lazily as you scroll. Zoom, page indicator and jump, text search (Enter / Shift+Enter cycles through pages with matches), animated highlight of the referenced passage, collapsible; the main area resizes to fit. |
-| **Chat** | Shown only after analysis. Enter sends, Shift+Enter adds a new line. Suggested questions. Answers cite pages as clickable chips and flag questions the document doesn't cover. History persists per conversation. |
+| **Results card** | Logo, company, document type, page count, grade badge, summary, top 5 findings (severity pill, icon, category, and a page chip that opens the PDF at the passage), counts by tone, **View More**. |
+| **Detailed analysis** | All findings grouped by category, with title, explanation, original text, classification, severity, page and section reference, and **View in Document**. Filter by classification, category and severity; the PDF panel stays open alongside. Switch between **Chat** and **All findings** from the always-visible header, where **Download** saves a PDF report: the results card (summary and top findings) from Chat, or every finding from All findings. |
+| **PDF viewer** | Pages render lazily as you scroll. Zoom, page indicator and jump, text search (Enter / Shift+Enter cycles through pages with matches), animated highlight of the referenced passage, collapsible; the main area resizes to fit. Drag the divider (or click its **<** / **>** button) to open, close or resize the panel; dragging it out from the right edge opens it at that width. The sidebar resizes the same way. Your widths are remembered for every chat; double-click a divider to reset it. |
+| **Chat** | Shown only after analysis. Enter sends, Shift+Enter adds a new line. Suggested questions. Answers cite pages as clickable chips and flag questions the document doesn't cover. Chat knows the analysis findings and the earlier messages, so questions like "explain the fifth top finding" or "what about the second one?" work. History persists per conversation. |
 
 ---
 
@@ -301,12 +314,14 @@ Project/
 | Symptom | Fix |
 |---|---|
 | "Could not reach the ollama model…" | Start Ollama (`ollama serve`) and pull the model, or pick another model in Settings |
-| "The openai model needs an API key" / an option is greyed out | Add the variable it names (e.g. `OPENAI_API_KEY`) to `.env`, then reopen Settings |
+| "The openai model needs an API key" | Add the variable it names (e.g. `OPENAI_API_KEY`) to `.env`, or pick another model in Settings |
+| "The vertex_ai model needs a Google Cloud project ID" | Set `model.providers.vertex_ai.projectId` in `config.jsonc` |
+| "Couldn't get Google Cloud credentials for the vertex_ai model" | Run `gcloud auth application-default login`, or set `GOOGLE_APPLICATION_CREDENTIALS` in `.env` to a service account key file |
 | Few or no findings | Use a larger model; findings with unverifiable quotes are dropped by design |
 | "No readable text was found" | The PDF is a scanned image; run OCR on it first |
 | "Google sign-in isn't set up on this server yet" | Set `GOOGLE_CLIENT_ID` in `.env`, then reload the page |
 | Google shows `origin_mismatch` or "invalid origin" | Add exactly `http://localhost:3000` (your port) to the client's **Authorized JavaScript origins**; changes can take a few minutes |
 | "Your browser blocked the Google sign-in window" | Allow pop-ups for the app's address, then click **Continue with Google** again |
 | Google shows "access blocked" / app not verified | Add your account as a Test user on the OAuth consent screen |
-| Cloud button is amber ("Database error") after sign-in | Click it to see the MongoDB error, then fix `mongodb.uri` or network access. The app retries every `mongodb.retrySeconds`; click **Try now** to retry immediately |
+| Cloud button is amber ("Database error") after sign-in | Click it to see the MongoDB error, then fix `MONGODB_URI` in `.env` or network access (no restart needed). The app retries every `mongodb.retrySeconds`; click **Try now** to retry immediately |
 | Port already in use | Change `server.port` or run with `PORT=3001` |

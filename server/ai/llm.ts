@@ -3,7 +3,8 @@
 // Which model answers is decided per request: routes wrap their work in withModel(<entry name>),
 // and every complete() call inside uses that entry from config.jsonc → model.providers.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { config, needsApiKey, resolveModel, type ResolvedModel } from '../config';
+import { GoogleAuth } from 'google-auth-library';
+import { config, missingSetting, resolveModel, type ResolvedModel } from '../config';
 
 export interface ChatMsg { role: 'user' | 'assistant'; content: string }
 export interface CompleteOptions { system: string; messages: ChatMsg[]; json?: boolean }
@@ -31,9 +32,27 @@ async function post(m: ResolvedModel, url: string, body: unknown, headers: Recor
   return JSON.parse(text);
 }
 
+let googleCloud: GoogleAuth | null = null;
+
+/** Vertex AI signs in with Google Cloud Application Default Credentials (gcloud login or a service account key). */
+async function vertexToken(m: ResolvedModel): Promise<string> {
+  googleCloud ??= new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+  try {
+    const token = await googleCloud.getAccessToken();
+    if (!token) throw new Error('no access token was returned');
+    return token;
+  } catch (err) {
+    throw new Error(
+      `Couldn't get Google Cloud credentials for the ${m.id} model (${(err as Error).message}). ` +
+        'Run "gcloud auth application-default login", or set GOOGLE_APPLICATION_CREDENTIALS in .env to a service account key file.',
+    );
+  }
+}
+
 export async function complete({ system, messages, json }: CompleteOptions): Promise<string> {
   const m = resolveModel(chosenModel.getStore());
-  if (needsApiKey(m) && !m.apiKey) throw new Error(`The ${m.id} model needs an API key. Add ${m.keyEnv}=<your key> to .env, or pick another model in Settings.`);
+  const missing = missingSetting(m);
+  if (missing) throw new Error(`The ${m.id} model needs ${missing.what}. Set ${missing.where}, or pick another model in Settings.`);
   const base = m.baseUrl.replace(/\/+$/, '');
   const bearer: Record<string, string> = m.apiKey ? { authorization: `Bearer ${m.apiKey}` } : {};
 
@@ -64,6 +83,24 @@ export async function complete({ system, messages, json }: CompleteOptions): Pro
       if (m.temperature != null) body.temperature = m.temperature;
       const data = await post(m, `${base}/messages`, body, { 'x-api-key': m.apiKey, 'anthropic-version': '2023-06-01' });
       return (data.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
+    }
+    case 'vertex': {
+      const url = `${base}/v1/projects/${encodeURIComponent(m.projectId)}/locations/${encodeURIComponent(m.location)}/publishers/google/models/${encodeURIComponent(m.model)}:generateContent`;
+      const generationConfig: Record<string, unknown> = { maxOutputTokens: m.maxTokens ?? 8192 };
+      if (m.temperature != null) generationConfig.temperature = m.temperature;
+      if (json) generationConfig.responseMimeType = 'application/json';
+      const data = await post(m, url, {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
+        generationConfig,
+      }, { authorization: `Bearer ${await vertexToken(m)}` });
+      const candidate = data.candidates?.[0];
+      const text = (candidate?.content?.parts ?? [])
+        .filter((p: { text?: string; thought?: boolean }) => typeof p.text === 'string' && !p.thought)
+        .map((p: { text: string }) => p.text)
+        .join('');
+      if (!text) throw new Error(`Vertex AI returned no text (${candidate?.finishReason ?? data.promptFeedback?.blockReason ?? 'no candidates'}).`);
+      return text;
     }
     default:
       throw new Error(`Unknown model type "${String(m.type)}" for model.providers.${m.id}`);

@@ -29,7 +29,8 @@ const SORTS: { mode: SortMode; label: string }[] = [
   { mode: 'manual', label: 'Manual' },
 ];
 
-export function Sidebar() {
+/** width: expanded width in px (set by dragging its divider); resizing: follow the pointer without animating. */
+export function Sidebar({ width, resizing }: { width: number; resizing: boolean }) {
   const app = useApp();
   const { sidebarCollapsed: collapsed, toggleSidebar, conversations, prefs, user } = app;
   const navigate = useNavigate();
@@ -57,8 +58,8 @@ export function Sidebar() {
 
   return (
     <motion.aside
-      animate={{ width: collapsed ? 64 : 272 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 40 }}
+      animate={{ width: collapsed ? 64 : width }}
+      transition={resizing ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 40 }}
       className="relative z-20 flex h-full shrink-0 flex-col overflow-hidden border-r bg-sidebar"
     >
       {/* Header: logo + collapse. One 36px row in both states so the items below never shift vertically. */}
@@ -296,11 +297,11 @@ function RecentItem({ conv, draggable, renaming, onRename, onRenameDone, onDelet
           <span className="truncate">{conv.title}</span>
         </button>
       )}
-      {!renaming && <GradeBadge grade={conv.grade} size="sm" className="h-4 px-1 text-[9px] opacity-80 group-hover:hidden [&]:shadow-none" />}
+      {!renaming && <GradeBadge grade={conv.grade} size="sm" className="h-4 px-1 text-[9px] opacity-80 [&]:shadow-none" />}
       {!renaming && (
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
-            <button className={cn('hidden rounded-md p-1 text-muted-foreground hover:text-foreground group-hover:block', menuOpen && 'block')} title="More">
+            <button className={cn('rounded-md p-1 text-muted-foreground opacity-0 outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/50 group-hover:opacity-100', menuOpen && 'opacity-100')} title="More">
               <Ellipsis className="size-4" />
             </button>
           </DropdownMenuTrigger>

@@ -30,8 +30,10 @@ export default {
       borderRadius: { xl: '0.875rem', '2xl': '1.125rem' },
       keyframes: {
         shimmer: { '100%': { transform: 'translateX(100%)' } },
+        'fade-up': { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'none' } },
       },
-      animation: { shimmer: 'shimmer 1.6s infinite' },
+      // fade-up is a CSS animation: content shows even if it never runs, and "backwards" only styles the start.
+      animation: { shimmer: 'shimmer 1.6s infinite', 'fade-up': 'fade-up 0.2s ease-out backwards' },
     },
   },
   plugins: [],

@@ -205,6 +205,8 @@ cloudRouter.get('/preferences', async (req, res) => {
     manualConversationOrder: p?.manualConversationOrder ?? [],
     theme: p?.theme ?? config.app.defaultTheme,
     model: p?.model && config.model.providers[p.model] ? p.model : null,
+    sidebarWidth: typeof p?.sidebarWidth === 'number' ? p.sidebarWidth : null,
+    documentPanelWidth: typeof p?.documentPanelWidth === 'number' ? p.documentPanelWidth : null,
   } as Preferences);
 });
 
@@ -216,6 +218,11 @@ cloudRouter.put('/preferences', async (req, res) => {
   const unset: Record<string, 1> = {};
   if (body.model === null) unset.model = 1;
   else if (typeof body.model === 'string' && config.model.providers[body.model]) set.model = body.model;
+  for (const [key, min, max] of [['sidebarWidth', 5, 50], ['documentPanelWidth', 15, 80]] as const) {
+    const v = body[key];
+    if (v === null) unset[key] = 1;
+    else if (typeof v === 'number' && v >= min && v <= max) set[key] = Math.round(v * 100) / 100;
+  }
   if (Array.isArray(body.manualConversationOrder)) {
     set.manualConversationOrder = body.manualConversationOrder.map(String);
     // Mirror the order onto each conversation so it survives even without the preferences doc.

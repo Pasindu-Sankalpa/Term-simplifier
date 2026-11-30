@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUp, Check, CircleAlert, FileText, LoaderCircle, RefreshCw, UploadCloud, X } from 'lucide-react';
 import type { AnalyzeStage } from '@shared/types';
 import { analyzePdf } from '@/lib/api';
@@ -97,9 +96,8 @@ export default function NewAnalyzePage() {
           </p>
         </div>
 
-        <AnimatePresence mode="wait">
-          {!running ? (
-            <motion.div key="upload" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mt-10">
+        {!running ? (
+            <div key="upload" className="mt-10 animate-fade-up motion-reduce:animate-none">
               <div
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
@@ -147,9 +145,9 @@ export default function NewAnalyzePage() {
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </div>
           ) : (
-            <motion.div key="progress" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-10 rounded-3xl border bg-card p-7 shadow-sm">
+            <div key="progress" className="mt-10 rounded-3xl border bg-card p-7 shadow-sm animate-fade-up motion-reduce:animate-none">
               <div className="flex items-center gap-3">
                 <div className="flex size-11 items-center justify-center rounded-xl bg-bad/10 text-bad"><FileText className="size-5" /></div>
                 <div className="min-w-0 flex-1">
@@ -173,7 +171,7 @@ export default function NewAnalyzePage() {
                             {stageMsg && <p className="mt-0.5 text-xs text-muted-foreground">{stageMsg}</p>}
                             {(s.key === 'upload' || s.key === 'clauses') && (
                               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-                                <motion.div className="h-full rounded-full bg-primary" animate={{ width: `${Math.max(4, progress * 100)}%` }} />
+                                <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${Math.max(4, progress * 100)}%` }} />
                               </div>
                             )}
                           </>
@@ -184,9 +182,8 @@ export default function NewAnalyzePage() {
                 })}
               </ol>
               <p className="mt-6 text-center text-xs text-muted-foreground">Long documents and local models can take a few minutes.</p>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
       </div>
     </div>
   );

@@ -85,6 +85,8 @@ const preferencesSchema = new Schema({
   manualConversationOrder: [String],
   theme: { type: String }, // unset → config.app.defaultTheme
   model: { type: String }, // unset → config.model.provider
+  sidebarWidth: { type: Number }, // % of the window; unset → config.ui.sidebarWidth
+  documentPanelWidth: { type: Number }, // % of the window; unset → config.ui.documentPanelWidth
   updatedAt: { type: Date, default: Date.now },
 });
 

@@ -1,5 +1,5 @@
 // Small shadcn-style primitives: Input, DropdownMenu, Dialog, Skeleton, Select.
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { forwardRef, useRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Check, ChevronDown, X } from 'lucide-react';
@@ -38,12 +38,24 @@ export const Skeleton = ({ className }: { className?: string }) => (
 export const DropdownMenu = Dropdown.Root;
 export const DropdownMenuTrigger = Dropdown.Trigger;
 
-export function DropdownMenuContent({ className, children, ...props }: Dropdown.DropdownMenuContentProps) {
+export function DropdownMenuContent({ className, children, onKeyDown, onCloseAutoFocus, ...props }: Dropdown.DropdownMenuContentProps) {
+  // Closing a menu normally puts focus back on the button that opened it, which leaves a focus ring
+  // on it after a mouse click elsewhere. Only do that when the menu was used with the keyboard.
+  const usedKeyboard = useRef(false);
   return (
     <Dropdown.Portal>
       <Dropdown.Content
         sideOffset={6}
         className={cn('z-50 min-w-[11rem] overflow-hidden rounded-xl border bg-card p-1 text-sm shadow-xl shadow-black/20 data-[state=open]:animate-in', className)}
+        onKeyDown={(e) => {
+          usedKeyboard.current = true;
+          onKeyDown?.(e);
+        }}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e);
+          if (!usedKeyboard.current) e.preventDefault();
+          usedKeyboard.current = false;
+        }}
         {...props}
       >
         {children}

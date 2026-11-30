@@ -17,7 +17,8 @@ const GAP = 12;
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function PdfPanel() {
+/** width: panel width in px (set by dragging its divider); resizing: follow the pointer without animating. */
+export function PdfPanel({ width: panelWidth, resizing }: { width: number; resizing: boolean }) {
   const { store, pdf, closePdf } = useApp();
   const conversationId = pdf.conversationId!;
   const target = pdf.target?.conversationId === conversationId ? pdf.target : null;
@@ -103,9 +104,9 @@ export function PdfPanel() {
   return (
     <motion.aside
       initial={{ width: 0, opacity: 0 }}
-      animate={{ width: 'min(48vw, 780px)', opacity: 1 }}
+      animate={{ width: panelWidth, opacity: 1 }}
       exit={{ width: 0, opacity: 0 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 40 }}
+      transition={resizing ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 40 }}
       className="relative flex h-full min-w-0 shrink-0 flex-col overflow-hidden border-l bg-muted/30"
     >
       {/* Toolbar */}

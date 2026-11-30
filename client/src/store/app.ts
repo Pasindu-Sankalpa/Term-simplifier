@@ -73,6 +73,8 @@ interface AppState {
   setModel(id: string): void;
   /** Re-reads the server's public config, e.g. to pick up models added to config.jsonc. */
   refreshConfig(): Promise<void>;
+  /** Saves a dragged panel width (% of the window); null goes back to the config.jsonc default. */
+  setPanelWidth(panel: 'sidebar' | 'document', percent: number | null): void;
   toggleSidebar(): void;
   setSignInOpen(open: boolean): void;
   setSettingsOpen(open: boolean): void;
@@ -435,6 +437,13 @@ export const useApp = create<AppState>((set, get) => {
       void get().store.savePreferences({ model: id }).catch((e) => get().toast(e.message, 'error'));
     },
 
+    setPanelWidth(panel, percent) {
+      const key = panel === 'sidebar' ? 'sidebarWidth' : 'documentPanelWidth';
+      const value = percent === null ? null : Math.round(percent * 100) / 100;
+      set((s) => ({ prefs: { ...s.prefs, [key]: value } }));
+      void get().store.savePreferences({ [key]: value }).catch(() => {});
+    },
+
     async refreshConfig() {
       const config = await API.getConfig().catch(() => null);
       if (!config) return;
@@ -461,6 +470,14 @@ export const useApp = create<AppState>((set, get) => {
 export function selectedModel(s: Pick<AppState, 'config' | 'prefs'>): string | null {
   const models = s.config?.models ?? [];
   return s.prefs.model && models.some((m) => m.id === s.prefs.model) ? s.prefs.model : (s.config?.defaultModel ?? null);
+}
+
+/** Panel widths in % of the window: the person's dragged width, else the config.jsonc default. */
+export function panelWidths(s: Pick<AppState, 'config' | 'prefs'>): { sidebar: number; document: number } {
+  return {
+    sidebar: s.prefs.sidebarWidth ?? s.config?.ui.sidebarWidth ?? 17.5,
+    document: s.prefs.documentPanelWidth ?? s.config?.ui.documentPanelWidth ?? 41.25,
+  };
 }
 
 export function sortConversations(list: ConversationSummary[], prefs: Preferences): ConversationSummary[] {

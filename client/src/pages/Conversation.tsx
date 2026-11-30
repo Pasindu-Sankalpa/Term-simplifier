@@ -1,17 +1,33 @@
 // An analysis conversation: results card + chat (view="chat") or the detailed findings (view="details").
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CircleAlert, FileText, PanelRight } from 'lucide-react';
-import type { ConversationDetail, Finding, Message, Reference } from '@shared/types';
+import { CircleAlert, Download, FileText, ListTree, LoaderCircle, MessageSquare, PanelRight } from 'lucide-react';
+import type { ChatFinding, ConversationDetail, Finding, Message, Reference } from '@shared/types';
 import { askQuestion } from '@/lib/api';
 import { loadDetail, peekDetail, putDetail, scrollPositions } from '@/lib/cache';
-import { uid } from '@/lib/utils';
+import { cn, uid } from '@/lib/utils';
 import { selectedModel, useApp } from '@/store/app';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/primitives';
 import { ResultsCard } from '@/components/analysis/ResultsCard';
 import { DetailsView } from '@/components/analysis/DetailsView';
 import { ChatInput, ChatMessages, SUGGESTIONS } from '@/components/chat/Chat';
+
+/** Every finding with its evidence, numbered 1–5 for the top findings in the order the results card shows them. */
+function chatFindings(conv: ConversationDetail): ChatFinding[] {
+  const topIds = conv.findings.filter((f) => f.isTop).map((f) => f.id);
+  return conv.findings.map((f) => ({
+    title: f.title,
+    description: f.description,
+    quote: f.originalText,
+    section: f.section,
+    pageNumber: f.pageNumber,
+    category: f.category,
+    classification: f.classification,
+    severity: f.severity,
+    topRank: topIds.includes(f.id) ? topIds.indexOf(f.id) + 1 : null,
+  }));
+}
 
 export default function ConversationPage({ view }: { view: 'chat' | 'details' }) {
   const { id = '' } = useParams();
@@ -20,6 +36,21 @@ export default function ConversationPage({ view }: { view: 'chat' | 'details' })
   const [conv, setConv] = useState<ConversationDetail | null>(() => peekDetail(store, id));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  /** Chat view → the results card (summary + top findings); All findings → every finding. */
+  async function downloadPdf() {
+    if (!conv || exporting) return;
+    setExporting(true);
+    try {
+      const { downloadFindingsPdf } = await import('@/lib/exportPdf');
+      await downloadFindingsPdf(conv, view === 'details' ? 'all' : 'top');
+    } catch (err) {
+      toast(`Couldn't create the PDF: ${(err as Error).message}`, 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectedId = pdf.open && pdf.target?.conversationId === id ? pdf.target.findingId : undefined;
 
@@ -37,11 +68,6 @@ export default function ConversationPage({ view }: { view: 'chat' | 'details' })
     };
   }, [store, id, sessionReady]);
   const title = conversations.find((c) => c.id === id)?.title;
-
-  // Detailed analysis shows the PDF alongside.
-  useEffect(() => {
-    if (view === 'details' && conv) openPdf(conv.id);
-  }, [view, conv?.id, openPdf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Restore scroll position per conversation/view.
   const scrollKey = `${id}:${view}`;
@@ -71,7 +97,7 @@ export default function ConversationPage({ view }: { view: 'chat' | 'details' })
         question: text,
         history,
         pages: conv.document.pages.map((p) => ({ pageNumber: p.pageNumber, text: p.text })),
-        context: { companyName: conv.companyName, documentType: conv.documentType, findings: conv.findings.map((f) => ({ title: f.title, pageNumber: f.pageNumber, category: f.category })) },
+        context: { companyName: conv.companyName, documentType: conv.documentType, findings: chatFindings(conv) },
         model: selectedModel(useApp.getState()),
       });
       const reply: Message = { id: uid(), role: 'assistant', content: r.answer, references: r.references, insufficient: r.insufficient, createdAt: new Date().toISOString() };
@@ -106,6 +132,44 @@ export default function ConversationPage({ view }: { view: 'chat' | 'details' })
       <span className="truncate text-sm font-medium">{title ?? conv?.title ?? 'Loading…'}</span>
       {conv && <span className="hidden truncate text-xs text-muted-foreground md:inline">· {conv.document.originalFileName}</span>}
       <div className="flex-1" />
+      {/* Always visible (the header doesn't scroll), so the views can be switched from anywhere. */}
+      {conv && (
+        <div role="tablist" aria-label="View" className="flex shrink-0 items-center rounded-lg border bg-muted/40 p-0.5">
+          {([
+            ['chat', 'Chat', MessageSquare, `/c/${id}`],
+            ['details', `All findings`, ListTree, `/c/${id}/details`],
+          ] as const).map(([key, label, Icon, to]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => view !== key && navigate(to)}
+              title={key === 'chat' ? 'Results and chat' : 'Every finding, with filters'}
+              className={cn(
+                'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition',
+                view === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Icon className="size-3.5" />
+              <span className="hidden sm:inline">{label}</span>
+              {key === 'details' && <span className="rounded bg-muted px-1 text-[10px] tabular-nums text-muted-foreground">{conv.findings.length}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {conv && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => void downloadPdf()}
+          disabled={exporting}
+          title={view === 'details' ? 'Download all findings as a PDF' : 'Download the results card (top findings) as a PDF'}
+          aria-label={view === 'details' ? 'Download all findings as a PDF' : 'Download the results card as a PDF'}
+          className="text-muted-foreground"
+        >
+          {exporting ? <LoaderCircle className="animate-spin" /> : <Download />}
+        </Button>
+      )}
       {conv && !pdf.open && (
         <Button variant="ghost" size="sm" onClick={() => openPdf(conv.id)} className="text-muted-foreground"><PanelRight /> Document</Button>
       )}

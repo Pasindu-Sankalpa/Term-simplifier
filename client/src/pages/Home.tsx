@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { ArrowRight, FileSearch, Quote, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ConversationSummary } from '@shared/types';
 import { useApp } from '@/store/app';
@@ -43,9 +42,9 @@ export default function HomePage() {
         {/* Hero */}
         <section className="relative text-center">
           <div className="pointer-events-none absolute inset-x-0 -top-24 -z-10 mx-auto h-72 max-w-3xl rounded-full bg-gradient-to-r from-emerald-500/20 via-teal-400/10 to-sky-500/20 blur-3xl" />
-          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mx-auto inline-flex items-center gap-1.5 rounded-full border bg-card/60 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
+          <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border bg-card/60 px-3 py-1 text-xs text-muted-foreground backdrop-blur animate-fade-up motion-reduce:animate-none">
             <Sparkles className="size-3.5 text-primary" /> AI-powered legal document analysis
-          </motion.div>
+          </div>
           <h1 className="text-balance mx-auto mt-5 max-w-3xl text-4xl font-extrabold tracking-tight md:text-6xl">
             Understand What You're{' '}
             <span className="bg-gradient-to-r from-emerald-400 to-teal-500 bg-clip-text text-transparent">Agreeing To.</span>
@@ -60,7 +59,7 @@ export default function HomePage() {
 
         {/* Awareness */}
         <section className="mt-16 grid gap-4 md:grid-cols-2">
-          <div className="flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-card to-muted/40 p-7">
+          <div className="flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-emerald-500/10 to-transparent p-7">
             <Quote aria-hidden className="size-10 shrink-0 fill-primary/20 text-primary" />
             <p className="text-xl font-semibold leading-snug md:text-2xl">
               "I have read and agree to the Terms of Service" is probably the{' '}
@@ -124,16 +123,13 @@ export default function HomePage() {
 function AnalysisCardSmall({ conv, index, onOpen }: { conv: ConversationSummary; index: number; onOpen: () => void }) {
   const findings = conv.topFindings.slice(0, 5);
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 8) * 0.03 }}
+    <article
+      style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
       onClick={onOpen}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       tabIndex={0}
       role="link"
-      className="group flex cursor-pointer flex-col rounded-2xl border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="group flex cursor-pointer flex-col rounded-2xl border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 animate-fade-up motion-reduce:animate-none"
     >
       <header className="flex items-start gap-3">
         <CompanyLogo name={conv.companyName} src={conv.companyLogo} size={44} />
@@ -159,7 +155,7 @@ function AnalysisCardSmall({ conv, index, onOpen }: { conv: ConversationSummary;
       <div className="mt-4 flex gap-1 pt-1">
         {findings.map((f) => <span key={f.id} className={cn('h-1 flex-1 rounded-full', toneClasses[toneOf(f)].dot)} />)}
       </div>
-    </motion.article>
+    </article>
   );
 }
 

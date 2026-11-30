@@ -1,7 +1,6 @@
 // Chat messages (with clickable page references) and the fixed bottom input.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { motion } from 'framer-motion';
 import { ArrowUp, CircleHelp, Sparkles } from 'lucide-react';
 import type { Message, Reference } from '@shared/types';
 import { cn } from '@/lib/utils';
@@ -42,7 +41,7 @@ export function ChatMessages({ messages, pending, onRef }: { messages: Message[]
   return (
     <div className="space-y-6">
       {messages.map((m) => (
-        <motion.div key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className={cn('flex', m.role === 'user' && 'justify-end')}>
+        <div key={m.id} className={cn('flex animate-fade-up motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
           {m.role === 'user' ? (
             <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-muted px-4 py-2.5 text-[15px]">{m.content}</div>
           ) : (
@@ -71,13 +70,13 @@ export function ChatMessages({ messages, pending, onRef }: { messages: Message[]
               </div>
             </div>
           )}
-        </motion.div>
+        </div>
       ))}
       {pending && (
         <div className="flex gap-3">
           <div className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-white"><Sparkles className="size-3.5" /></div>
           <div className="flex items-center gap-1 pt-2">
-            {[0, 1, 2].map((i) => <motion.span key={i} className="size-1.5 rounded-full bg-muted-foreground" animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: i * 0.15 }} />)}
+            {[0, 1, 2].map((i) => <span key={i} className="size-1.5 animate-pulse rounded-full bg-muted-foreground" style={{ animationDelay: `${i * 150}ms` }} />)}
           </div>
         </div>
       )}

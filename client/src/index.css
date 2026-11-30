@@ -70,3 +70,7 @@
 .markdown li { margin: 0.2rem 0; }
 .markdown strong { font-weight: 600; }
 .markdown code { @apply rounded bg-muted px-1 py-0.5 text-[0.85em]; }
+
+/* While a panel divider is dragged: resize cursor everywhere, no text selection. */
+body.resizing,
+body.resizing * { cursor: col-resize !important; user-select: none !important; }

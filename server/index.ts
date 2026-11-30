@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
-import { config, ROOT, googleEnabled, modelOptions } from './config';
+import { config, ROOT, googleEnabled, missingSetting, mongoUri, resolveModel } from './config';
 import { readSession } from './auth/session';
 import { aiRouter } from './routes/ai';
 import { authRouter } from './routes/auth';
@@ -46,8 +46,12 @@ if (isProd) {
 
 server.listen(config.server.port, () => {
   console.log(`\n  ${config.app.name} → http://localhost:${config.server.port}`);
-  const models = modelOptions().map((m) => `${m.id} · ${m.model}${m.id === config.model.provider ? ' (default)' : ''}${m.missingKey ? ` (needs ${m.missingKey} in .env)` : ''}`);
+  const models = Object.keys(config.model.providers).map((id) => {
+    const m = resolveModel(id);
+    const missing = missingSetting(m);
+    return `${m.id} · ${m.model}${m.id === config.model.provider ? ' (default)' : ''}${missing ? ` (needs ${missing.where})` : ''}`;
+  });
   console.log(`  models: ${models.join(', ')}`);
   console.log(`  google sign-in: ${googleEnabled() ? `configured (sessions last ${config.google.sessionDays} day(s))` : 'not configured (set GOOGLE_CLIENT_ID in .env; local history only)'}`);
-  console.log(`  mongodb: ${config.mongodb.uri ? 'configured (connects after sign-in)' : 'not configured'}\n`);
+  console.log(`  mongodb: ${mongoUri() ? 'configured (connects after sign-in)' : 'not configured (set MONGODB_URI in .env)'}\n`);
 });

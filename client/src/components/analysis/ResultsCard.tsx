@@ -1,5 +1,4 @@
 // The analysis results card shown at the top of a conversation.
-import { motion } from 'framer-motion';
 import { ChevronRight, ListTree } from 'lucide-react';
 import type { ConversationDetail, Finding } from '@shared/types';
 import { cn, docTypeLabel, gradeMeta, toneClasses, toneOf } from '@/lib/utils';
@@ -14,7 +13,7 @@ export function ResultsCard({ conv, selectedId, onSelect, onViewMore }: {
   conv.findings.forEach((f) => counts[toneOf(f)]++);
 
   return (
-    <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <section className="overflow-hidden rounded-2xl border bg-card shadow-sm animate-fade-up motion-reduce:animate-none">
       <header className="flex items-center gap-4 border-b bg-gradient-to-r from-muted/50 to-transparent p-5">
         <CompanyLogo name={conv.companyName} src={conv.companyLogo} size={52} />
         <div className="min-w-0 flex-1">
@@ -39,10 +38,9 @@ export function ResultsCard({ conv, selectedId, onSelect, onViewMore }: {
             const tone = toneOf(f);
             return (
               <li key={f.id}>
-                <button
-                  onClick={() => onSelect(f)}
+                <div
                   className={cn(
-                    'group flex w-full items-start gap-3 rounded-xl border border-transparent p-3 text-left transition hover:bg-accent/60',
+                    'flex w-full items-start gap-3 rounded-xl border border-transparent p-3 text-left transition',
                     selectedId === f.id && cn('border-l-4 bg-accent/70', tone === 'good' ? 'border-l-good' : tone === 'bad' ? 'border-l-bad' : tone === 'warn' ? 'border-l-warn' : 'border-l-info'),
                   )}
                 >
@@ -55,7 +53,7 @@ export function ResultsCard({ conv, selectedId, onSelect, onViewMore }: {
                     </div>
                   </div>
                   <PageChip page={f.pageNumber} onClick={() => onSelect(f)} active={selectedId === f.id} />
-                </button>
+                </div>
               </li>
             );
           })}
@@ -77,6 +75,6 @@ export function ResultsCard({ conv, selectedId, onSelect, onViewMore }: {
           <ListTree /> View More <ChevronRight />
         </Button>
       </footer>
-    </motion.section>
+    </section>
   );
 }

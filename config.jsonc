@@ -8,7 +8,7 @@
 {
   "app": {
     "name": "Terms Simplifier",
-    "defaultTheme": "dark"           // "dark" | "light"
+    "defaultTheme": "light"           // "dark" | "light"
   },
 
   "server": {
@@ -29,8 +29,8 @@
 
   // MongoDB is contacted ONLY after a user signs in with Google.
   // If the connection fails, the app keeps working with browser (local) history.
+  // The connection string is MONGODB_URI in .env, not here.
   "mongodb": {
-    "uri": "",                        // e.g. "mongodb://127.0.0.1:27017" or "mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net"
     "dbName": "terms_simplifier",
     "connectTimeoutMs": 5000,
     "retrySeconds": 60                // signed in but the database can't be reached: try again this often (0 = only when clicked)
@@ -63,9 +63,19 @@
         "model": "claude-sonnet-5-5",
         "temperature": 0.1,
         "maxTokens": 4096
+      },
+      // Google Vertex AI (Gemini models). No API key: it signs in with Google Cloud credentials.
+      // Run `gcloud auth application-default login` once, or set GOOGLE_APPLICATION_CREDENTIALS in .env.
+      "vertex_ai": {
+        "type": "vertex",
+        "model": "gemini-3.8-flash",
+        "projectId": "cs595-fa26-snukavar-1",              // your Google Cloud project ID
+        "location": "global",         // "global", or a region such as "us-central1"
+        "temperature": 0.1,
+        "maxTokens": 8192
       }
       // Add more entries with any unique name. Optional fields:
-      //   "type": "ollama" | "openai" | "anthropic"  which API it speaks (guessed from the name and baseUrl)
+      //   "type": "ollama" | "openai" | "anthropic" | "vertex"  which API it speaks (guessed from the name and baseUrl)
       //   "apiKeyEnv": "OPENAI_API_KEY"               reuse another entry's key instead of <NAME>_API_KEY
       // e.g. "openai-mini": { "type": "openai", "baseUrl": "https://api.openai.com/v1", "model": "gpt-4.1-mini", "apiKeyEnv": "OPENAI_API_KEY" }
     }
@@ -89,9 +99,16 @@
   "ui": {
     // {domain} is replaced with the company website identified by the model.
     "logoUrlTemplate": "https://www.google.com/s2/favicons?domain={domain}&sz=128",
+    // Sets how many company cards the home page shows at a time.
+    // When scroll close to the bottom of the grid, it adds this same number of cards more.
     "homePageSize": 12,
     // Sidebar sort for guests and for accounts that haven't picked one yet.
     // Signed-in users' own choice is saved in MongoDB; signing out goes back to this.
-    "defaultSort": "updated"          // "updated" (Last Updated) | "alphabetical" | "manual"
+    "defaultSort": "updated",         // "updated" (Last Updated) | "alphabetical" | "manual"
+    // Default panel widths, as a percentage of the window width. Drag a divider to change them;
+    // each person's widths are saved with their preferences. The middle area takes what's left:
+    // 100 − 17.5 − 41.25 = 41.25%, the same as the document panel, while the document is open.
+    "sidebarWidth": 17.5,             // left sidebar
+    "documentPanelWidth": 41.25       // document (PDF) panel on the right
   }
 }

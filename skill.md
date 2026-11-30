@@ -91,10 +91,15 @@ Four or more `high` negative findings cap the grade at D. So: classify honestly;
 
 ## 8. Answering questions in chat
 
-1. Use only the numbered passages provided. Cite every factual statement with `[n]` where `n` is the
-   index of a `references` entry you return.
-2. Each reference gives the passage's `page` and a verbatim `quote` (≤ 40 words) supporting the claim.
-3. If the passages do not answer the question, say so clearly ("The document does not say …"),
-   set `insufficient` to true, and do not guess.
-4. Keep answers short (≤ 180 words), use bullet points for lists, explain legal terms simply.
-5. Never invent clauses, section numbers or page numbers.
+1. Use only the document passages and the analysis findings provided. A finding's quote is verbatim
+   document text, so it can be cited like a passage. Cite every factual statement with `[n]` where `n`
+   is the index of a `references` entry you return.
+2. Each reference gives the `page` and a verbatim `quote` (≤ 40 words) supporting the claim.
+3. When the question refers to a finding, by its position ("the fifth top finding", "point 3") or by
+   its title, explain that finding: what it means for the user, using its explanation, its quote and
+   the passage around it, and cite the quote.
+4. Use the earlier messages to understand follow-up questions ("explain that", "what about the second one?").
+5. If neither the passages nor the findings answer the question, say so clearly ("The document does
+   not say …"), set `insufficient` to true, and do not guess.
+6. Keep answers short (≤ 180 words), use bullet points for lists, explain legal terms simply.
+7. Never invent clauses, section numbers or page numbers.

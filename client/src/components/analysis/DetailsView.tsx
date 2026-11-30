@@ -1,6 +1,5 @@
 // Detailed analysis: every finding, grouped by category, with filters.
 import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
 import { ArrowLeft, FileSearch } from 'lucide-react';
 import type { Classification, ConversationDetail, Finding, Severity } from '@shared/types';
 import { CATEGORIES } from '@shared/types';
@@ -43,28 +42,40 @@ export function DetailsView({ conv, selectedId, onSelect, onBack }: {
         <GradeBadge grade={conv.grade} size="lg" />
       </header>
 
-      <div className="sticky top-0 z-10 -mx-4 mt-6 flex flex-wrap items-center gap-2 border-b bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+      <div className="sticky top-0 z-10 -mx-4 mt-6 flex items-center gap-2 overflow-x-auto border-b bg-background/85 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
         {([['all', `All ${conv.findings.length}`], ['negative', `Negative ${count('negative')}`], ['neutral', `Neutral ${count('neutral')}`], ['positive', `Positive ${count('positive')}`]] as const).map(([k, label]) => (
           <button
             key={k}
             onClick={() => setCls(k)}
             className={cn(
-              'h-8 rounded-full border px-3 text-xs font-medium transition',
-              cls === k ? (k === 'negative' ? 'border-bad bg-bad/10 text-bad' : k === 'positive' ? 'border-good bg-good/10 text-good' : 'border-primary bg-primary/10 text-primary') : 'text-muted-foreground hover:bg-accent',
+              'h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition',
+              cls === k
+                ? k === 'negative'
+                  ? 'border-bad bg-bad/10 text-bad'
+                  : k === 'positive'
+                    ? 'border-good bg-good/10 text-good'
+                    : k === 'neutral'
+                      ? 'border-yellow-500 bg-yellow-400/15 text-yellow-700 dark:text-yellow-300'
+                      : 'border-primary bg-primary/10 text-primary'
+                : 'text-muted-foreground hover:bg-accent',
             )}
           >
             {label}
           </button>
         ))}
-        <div className="ml-auto flex gap-2">
-          <Select value={category} onChange={(e) => setCategory(e.target.value)} className="h-8 text-xs" aria-label="Category">
-            <option value="all">All categories</option>
-            {present.map((c) => <option key={c}>{c}</option>)}
-          </Select>
-          <Select value={severity} onChange={(e) => setSeverity(e.target.value as Severity | 'all')} className="h-8 text-xs" aria-label="Severity">
-            <option value="all">Any severity</option>
-            {(['high', 'medium', 'low', 'info'] as const).map((s) => <option key={s} value={s} className="capitalize">{s}</option>)}
-          </Select>
+        <div className="ml-auto flex min-w-0 shrink gap-2">
+          <div className="w-44 min-w-[7rem] shrink">
+            <Select value={category} onChange={(e) => setCategory(e.target.value)} className="h-8 w-full truncate text-xs" aria-label="Category" title={category === 'all' ? 'All categories' : category}>
+              <option value="all">All categories</option>
+              {present.map((c) => <option key={c}>{c}</option>)}
+            </Select>
+          </div>
+          <div className="w-32 min-w-[6.5rem] shrink">
+            <Select value={severity} onChange={(e) => setSeverity(e.target.value as Severity | 'all')} className="h-8 w-full truncate text-xs" aria-label="Severity">
+              <option value="all">Any severity</option>
+              {(['high', 'medium', 'low', 'info'] as const).map((s) => <option key={s} value={s} className="capitalize">{s}</option>)}
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -77,9 +88,8 @@ export function DetailsView({ conv, selectedId, onSelect, onBack }: {
           </h2>
           <div className="space-y-3">
             {fs.map((f) => (
-              <motion.article
+              <article
                 key={f.id}
-                layout
                 id={`finding-${f.id}`}
                 className={cn('rounded-2xl border bg-card p-5 transition', selectedId === f.id && 'border-primary/60 ring-2 ring-primary/20')}
               >
@@ -107,7 +117,7 @@ export function DetailsView({ conv, selectedId, onSelect, onBack }: {
                     </div>
                   </div>
                 </div>
-              </motion.article>
+              </article>
             ))}
           </div>
         </section>

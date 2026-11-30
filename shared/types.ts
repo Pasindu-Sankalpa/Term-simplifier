@@ -115,6 +115,9 @@ export interface Preferences {
   theme: Theme;
   /** Chosen AI model: an entry name from config.jsonc → model.providers. null = the configured default. */
   model: string | null;
+  /** Dragged panel widths, % of the window width. null = config.ui default. */
+  sidebarWidth: number | null;
+  documentPanelWidth: number | null;
 }
 
 /** One entry of config.jsonc → model.providers, as listed in Settings → AI model. */
@@ -123,8 +126,6 @@ export interface ModelOption {
   id: string;
   /** The entry's "model" value (e.g. "llama3.1:8b"). */
   model: string;
-  /** .env variable this entry still needs for its API key, or null when it's ready. */
-  missingKey: string | null;
 }
 
 export interface PublicUser { id: string; name: string; email: string; profileImage: string }
@@ -148,7 +149,8 @@ export interface PublicConfig {
   models: ModelOption[];
   /** Entry used until someone picks another one (config.jsonc → model.provider). */
   defaultModel: string;
-  ui: { homePageSize: number; defaultSort: SortMode };
+  /** sidebarWidth / documentPanelWidth: default panel widths, % of the window width. */
+  ui: { homePageSize: number; defaultSort: SortMode; sidebarWidth: number; documentPanelWidth: number };
 }
 
 /** Progress events streamed by POST /api/analyze (NDJSON). */
@@ -163,9 +165,24 @@ export interface ChatRequest {
   question: string;
   history: { role: 'user' | 'assistant'; content: string }[];
   pages: { pageNumber: number; text: string }[];
-  context: { companyName: string; documentType: DocumentType; findings: { title: string; pageNumber: number; category: string }[] };
+  context: { companyName: string; documentType: DocumentType; findings: ChatFinding[] };
   /** Model entry to answer with; missing or unknown = the configured default. */
   model?: string | null;
+}
+
+/** A finding as the chat model sees it. */
+export interface ChatFinding {
+  title: string;
+  pageNumber: number;
+  category: string;
+  description?: string;
+  /** Verbatim text from the document (the finding's evidence). */
+  quote?: string;
+  section?: string;
+  classification?: Classification;
+  severity?: Severity;
+  /** 1–5: its position in the results card's top findings; null when it isn't one of them. */
+  topRank?: number | null;
 }
 
 export interface ChatResponse { answer: string; references: Reference[]; insufficient: boolean }
